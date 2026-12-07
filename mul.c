@@ -22,6 +22,65 @@ int is_mul(int M, int N, int A[N][M], int B[M][N], int C[N][N]);
 char mul_submit_desc[] = "Multiply submission";
 void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
 {
+    int i, j, k, ii, kk;
+    int a, c0, c1, c2, c3, c4, c5, c6, c7;
+
+    if (N % 8 != 0 || M % 8 != 0) {
+        /* Fallback for dimensions that are not a multiple of the block size. */
+        for (i = 0; i < N; i++) {
+            for (j = 0; j < N; j++) {
+                c0 = 0;
+                for (k = 0; k < M; k++)
+                    c0 += A[i][k] * B[k][j];
+                C[i][j] = c0;
+            }
+        }
+        return;
+    }
+
+    /* 8x8x8 register blocking: one row of the C block is accumulated in
+     * eight registers, so each element of the B block is reused eight times
+     * while it is still in cache, and C is read and written only once per
+     * k-block instead of once per k. */
+    for (i = 0; i < N; i += 8) {
+        for (j = 0; j < N; j += 8) {
+            for (k = 0; k < M; k += 8) {
+                for (ii = 0; ii < 8; ii++) {
+                    if (k == 0) {
+                        c0 = c1 = c2 = c3 = c4 = c5 = c6 = c7 = 0;
+                    } else {
+                        c0 = C[i + ii][j];
+                        c1 = C[i + ii][j + 1];
+                        c2 = C[i + ii][j + 2];
+                        c3 = C[i + ii][j + 3];
+                        c4 = C[i + ii][j + 4];
+                        c5 = C[i + ii][j + 5];
+                        c6 = C[i + ii][j + 6];
+                        c7 = C[i + ii][j + 7];
+                    }
+                    for (kk = 0; kk < 8; kk++) {
+                        a = A[i + ii][k + kk];
+                        c0 += a * B[k + kk][j];
+                        c1 += a * B[k + kk][j + 1];
+                        c2 += a * B[k + kk][j + 2];
+                        c3 += a * B[k + kk][j + 3];
+                        c4 += a * B[k + kk][j + 4];
+                        c5 += a * B[k + kk][j + 5];
+                        c6 += a * B[k + kk][j + 6];
+                        c7 += a * B[k + kk][j + 7];
+                    }
+                    C[i + ii][j] = c0;
+                    C[i + ii][j + 1] = c1;
+                    C[i + ii][j + 2] = c2;
+                    C[i + ii][j + 3] = c3;
+                    C[i + ii][j + 4] = c4;
+                    C[i + ii][j + 5] = c5;
+                    C[i + ii][j + 6] = c6;
+                    C[i + ii][j + 7] = c7;
+                }
+            }
+        }
+    }
 }
 
 /*
